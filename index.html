@@ -9,24 +9,26 @@
 <title>Часы и погода</title>
 <!-- Рассчитано на Echo Show 8 в Silk: 961×601 в полном экране, 961×501 с панелью браузера -->
 <style>
-  :root { --soft: #b4b4b4; --mark: #ffd479; }
+  :root { --p: 6px; --soft: #b4b4b4; --mark: #ffd479; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { font-size: 1.665vw; background: #000; }
-  body { height: 100vh; overflow: hidden; color: #fff; font: 400 1rem/1.3 "Amazon Ember", Roboto, "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  /* Высоту не брать из vh: в полном экране Silk на Echo Show 100vh больше видимой части, и низ срезается */
+  html, body { height: 100%; overflow: hidden; }
+  body { color: #fff; font: 400 1rem/1.3 "Amazon Ember", Roboto, "Segoe UI Variable Display", "Segoe UI", sans-serif;
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: default; }
-  #hold { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; object-fit: fill; display: none; pointer-events: none; }
+  #hold { position: fixed; left: 0; top: 0; width: 100%; height: 100%; object-fit: fill; display: none; pointer-events: none; }
   #dim { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0; pointer-events: none; z-index: 3; transition: opacity 3s; }
   .night #dim { opacity: .55; }
-  main { position: relative; z-index: 1; height: 100vh; display: grid; align-items: center; padding: 1.5vh 2.6rem 3.6vh;
+  main { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 1; display: grid; align-items: center; padding: calc(1.5 * var(--p)) 2.6rem calc(3.6 * var(--p));
     grid-template: "date wx" auto "words wx" auto "clock clock" minmax(0, 1fr) "bottom bottom" auto / minmax(0, 1fr) auto; }
-  #clockBox { grid-area: clock; position: relative; align-self: stretch; margin: 1.6vh 0 2.6vh; }
+  #clockBox { grid-area: clock; position: relative; align-self: stretch; margin: calc(1.6 * var(--p)) 0 calc(2.6 * var(--p)); }
   /* Высоту и ширину цифр под рамку подгоняет fitClock() */
   #clock { position: absolute; left: 0; top: 0; transform-origin: 0 0; font-size: 38vw; line-height: 1; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
   #date { grid-area: date; align-self: end; font-size: 2.7rem; font-weight: 600; line-height: 1.12; white-space: nowrap; }
   #date span:first-child { display: inline-block; }
   #date span:first-child::first-letter { text-transform: uppercase; }
   #wx { grid-area: wx; display: flex; align-items: center; justify-content: flex-end; }
-  #icon svg { display: block; width: min(9rem, 21vh); height: min(9rem, 21vh); overflow: visible; }
+  #icon svg { display: block; width: min(9rem, calc(21 * var(--p))); height: min(9rem, calc(21 * var(--p))); overflow: visible; }
   #temp { font-size: 5.6rem; line-height: 1; font-weight: 600; white-space: nowrap; margin-left: .12em; }
   #words { grid-area: words; align-self: start; margin-top: .4rem; display: flex; align-items: baseline; white-space: nowrap; }
   #say { font-size: 1.6rem; line-height: 1.2; font-weight: 600; }
@@ -62,7 +64,7 @@
   @keyframes twinkle { 50% { transform: scale(.72); opacity: .5; } }
   #start { font: inherit; font-size: 1.15rem; font-weight: 600; color: #000; background: var(--mark); border: 0; border-radius: .7rem; padding: 0 1.2rem; min-height: 3.2rem; }
   .held #start, body:not(.held) #damp { display: none; }   /* до касания на месте влажности кнопка */
-  #source { position: fixed; z-index: 1; right: 2.6rem; bottom: .8vh; font-size: .7rem; color: #777; }
+  #source { position: fixed; z-index: 1; right: 2.6rem; bottom: .3rem; font-size: .7rem; color: #777; }
 </style>
 </head>
 <body>
@@ -245,7 +247,7 @@ function fitClock() {
   const top = (size - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent;
   const ink = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
   const x = Math.min(1.1, box.clientWidth / el.offsetWidth);
-  const y = Math.min(x * 1.45, box.clientHeight / ink);
+  const y = Math.min(x * 1.6, box.clientHeight / ink);
   el.style.transform = `translate(${(box.clientWidth - el.offsetWidth * x) / 2}px, ${(box.clientHeight - ink * y) / 2 - top * y}px) scale(${x}, ${y})`;
 }
 
@@ -395,7 +397,9 @@ document.addEventListener('visibilitychange', () => {
   keepAwake(); refresh();
 });
 
-window.addEventListener('resize', fitClock);
+// Размер меняется при входе в полный экран: следим за настоящей высотой панели (--p — её сотая часть) и местом для часов
+new ResizeObserver(() => document.documentElement.style.setProperty('--p', document.querySelector('main').clientHeight / 100 + 'px')).observe(document.querySelector('main'));
+new ResizeObserver(fitClock).observe($('clockBox'));
 showClock();
 showMoon();
 keepAwake();

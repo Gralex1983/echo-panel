@@ -20,27 +20,23 @@
   #dim { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0; pointer-events: none; z-index: 3; transition: opacity 3s; }
   .night #dim { opacity: .55; }
   main { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 1; display: grid; align-items: center; padding: calc(1.5 * var(--p)) 2.6rem calc(3.6 * var(--p));
-    grid-template: "date wx" auto "words wx" auto "clock clock" minmax(0, 1fr) "bottom bottom" auto / minmax(0, 1fr) auto; }
+    grid-template: "date wx" auto "clock clock" minmax(0, 1fr) "bottom bottom" auto / minmax(0, 1fr) auto; }
   #clockBox { grid-area: clock; position: relative; align-self: center; height: min(100%, calc(42 * var(--p))); margin: calc(1.6 * var(--p)) 0 calc(2.6 * var(--p)); }
   /* Высоту и ширину цифр под рамку подгоняет fitClock() */
   #clock { position: absolute; left: 0; top: 0; transform-origin: 0 0; font-size: 38vw; line-height: 1; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  #date { grid-area: date; align-self: end; font-size: min(2.3rem, calc(6.2 * var(--p))); font-weight: 600; line-height: 1.15; white-space: nowrap; }
-  #date span { display: block; }
-  #date span:first-child { font-size: min(4.2rem, calc(11.2 * var(--p))); line-height: 1.05; font-weight: 700; }
-  #date span:first-child::first-letter { text-transform: uppercase; }
+  /* Размер строк ужимает fitDate(), если длинное название не помещается рядом с погодой */
+  #date { grid-area: date; min-width: 0; font-weight: 700; line-height: 1.08; white-space: nowrap; }
+  #date span { display: table; font-size: calc(var(--size) * var(--fit, 1)); }
+  #date span:first-child { --size: min(3.2rem, calc(8.6 * var(--p))); font-weight: 600; color: var(--soft); }
+  #date span:last-child { --size: min(6rem, calc(16 * var(--p))); }
   #wx { grid-area: wx; display: flex; align-items: center; justify-content: flex-end; }
   #icon svg { display: block; width: min(12.6rem, calc(33 * var(--p))); height: min(12.6rem, calc(33 * var(--p))); overflow: visible; }
   #temp { font-size: 5.6rem; line-height: 1; font-weight: 600; white-space: nowrap; margin-left: .12em; }
-  #words { grid-area: words; align-self: start; margin-top: .4rem; display: flex; align-items: baseline; white-space: nowrap; }
-  #say { font-size: 1.6rem; line-height: 1.2; font-weight: 600; }
-  #feels { font-size: 1.3rem; line-height: 1.3; color: var(--soft); margin-left: 1.2rem; }
   .bottom { grid-area: bottom; display: flex; justify-content: space-between; align-items: center; min-height: 4.5rem; }
   .part { display: flex; align-items: center; flex: none; }
-  .part svg { display: block; width: 4.5rem; height: 4.5rem; margin-right: .9rem; }
-  .big { font-size: 1.4rem; line-height: 1.25; font-weight: 600; }
-  .small { font-size: 1.05rem; line-height: 1.3; color: var(--soft); margin-top: .15rem; white-space: pre; }
-  #stale { font-size: 1.3rem; color: var(--mark); margin-left: 1.2rem; }
-  #stale:empty, #stale:not(:empty) ~ #feels { display: none; }
+  .part svg { display: block; width: 5rem; height: 5rem; margin-right: .9rem; }
+  .big { font-size: 1.75rem; line-height: 1.2; font-weight: 600; white-space: nowrap; }
+  #stale { position: fixed; z-index: 1; left: 2.6rem; bottom: .35rem; font-size: 1rem; line-height: 1; color: var(--mark); }
   #arrow { transform-origin: 24px 24px; }
 
   /* Живой значок погоды */
@@ -65,6 +61,7 @@
   @keyframes twinkle { 50% { transform: scale(.72); opacity: .5; } }
   #start { font: inherit; font-size: 1.15rem; font-weight: 600; color: #000; background: var(--mark); border: 0; border-radius: .7rem; padding: 0 1.2rem; min-height: 3.2rem; }
   .held #start, body:not(.held) #damp { display: none; }   /* до касания на месте влажности кнопка */
+  .held #source { display: none; }
   #source { position: fixed; z-index: 1; right: 2.6rem; bottom: .3rem; font-size: .7rem; color: #777; }
 </style>
 </head>
@@ -74,26 +71,26 @@
   <div id="clockBox"><div id="clock">--:--</div></div>
   <div id="date"></div>
   <div id="wx"><div id="icon"></div><div id="temp"></div></div>
-  <div id="words"><p id="say">Загружаю погоду…</p><p id="stale"></p><p id="feels"></p></div>
   <div class="bottom">
     <div class="part">
       <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21.5" fill="none" stroke="#3a3a3a" stroke-width="2"/>
         <path d="M24 2v5M24 41v5M2 24h5M41 24h5" stroke="#8a8a8a" stroke-width="2"/><g id="arrow"><path d="M24 9l7.5 12h-5v18h-5V21h-5z" fill="#8fc7ff"/></g></svg>
-      <div><p class="big" id="wind"></p><p class="small" id="windInfo"></p></div>
+      <div><p class="big" id="wind"></p></div>
     </div>
     <button id="start" type="button">Коснитесь экрана</button>
     <div class="part" id="damp">
       <svg viewBox="0 0 48 48" aria-hidden="true"><defs><clipPath id="drop"><path d="M24 3C24 3 8 20.5 8 30a16 16 0 0 0 32 0C40 20.5 24 3 24 3z"/></clipPath></defs>
         <g clip-path="url(#drop)"><rect width="48" height="48" fill="#262626"/><path id="level" d="M-24 0q6 -3 12 0t12 0t12 0t12 0t12 0t12 0t12 0v48h-84z" fill="#58a9f5"/></g>
         <path d="M24 3C24 3 8 20.5 8 30a16 16 0 0 0 32 0C40 20.5 24 3 24 3z" fill="none" stroke="#8fc7ff" stroke-width="2"/></svg>
-      <div><p class="big" id="humidity"></p><p class="small" id="dampInfo"></p></div>
+      <div><p class="big" id="humidity"></p></div>
     </div>
     <div class="part">
       <div id="moon"></div>
-      <div><p class="big" id="phase"></p><p class="small" id="nextPhase"></p></div>
+      <div><p class="big" id="phase"></p></div>
     </div>
   </div>
 </main>
+<p id="stale"></p>
 <div id="source">Погода: Open-Meteo.com</div>
 <div id="dim"></div>
 
@@ -103,7 +100,7 @@ const query = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 const MIN = 60000;
 const HOUR = 60 * MIN;
-const WEEK = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+const WEEK = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
 const MONTH = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 
 // Место и ночной режим
@@ -142,28 +139,6 @@ function moonAngle(ms) {
 }
 const moonLit = (a) => (1 - Math.cos(a * Math.PI / 180)) / 2;
 
-function moonName(a) {
-  const near = (x) => Math.abs(((a - x + 540) % 360) - 180) < 6.1;   // примерно ±12 часов
-  if (near(0)) return 'Новолуние';
-  if (near(90)) return 'Первая четверть';
-  if (near(180)) return 'Полнолуние';
-  if (near(270)) return 'Последняя четверть';
-  if (a < 90) return 'Растущий серп';
-  if (a < 180) return 'Растущая луна';
-  return a < 270 ? 'Убывающая луна' : 'Убывающий серп';
-}
-
-function nextMainPhase(ms) {
-  const target = moonAngle(ms) < 180 ? 180 : 360;
-  let prev = moonAngle(ms);
-  for (let t = ms + HOUR; t < ms + 17 * 24 * HOUR; t += HOUR) {
-    const a = moonAngle(t);
-    if (target === 180 ? a >= 180 : a < prev) return { name: target === 180 ? 'Полнолуние' : 'Новолуние', at: t };
-    prev = a;
-  }
-  return null;
-}
-
 // Вид из северного полушария: растущая освещена справа
 function moonSvg(a) {
   const waxing = a <= 180;
@@ -178,9 +153,8 @@ function showMoon() {
   const t = nowMs();
   const a = moonAngle(t);
   $('moon').innerHTML = moonSvg(a);
-  $('phase').textContent = moonName(a);
-  const n = nextMainPhase(t);
-  $('nextPhase').textContent = `Освещена на ${Math.round(moonLit(a) * 100)} %` + (n ? `\n${n.name} ${dayMonth(n.at)}` : '');
+  // ▲ растёт к полнолунию, ▼ убывает к новолунию
+  $('phase').textContent = `${a < 180 ? '▲' : '▼'} ${Math.round(moonLit(a) * 100)} %`;
 }
 
 // ---------- Живые значки погоды ----------
@@ -214,30 +188,27 @@ function showIcon(code, night) {
 }
 
 // ---------- Ветер ----------
-const RUMB = ['северный', 'сев.-восточный', 'восточный', 'юго-восточный', 'южный', 'юго-западный', 'западный', 'сев.-западный'];
-const FORCE = [[0.3, 'Штиль'], [1.6, 'Тихий'], [3.4, 'Лёгкий'], [5.5, 'Слабый'], [8, 'Умеренный'], [10.8, 'Свежий'], [13.9, 'Сильный'], [17.2, 'Крепкий'], [20.8, 'Очень крепкий'], [24.5, 'Шторм'], [28.5, 'Сильный шторм'], [32.7, 'Жестокий шторм'], [Infinity, 'Ураган']];
 function showWind(w) {
-  const force = FORCE.find(([max]) => w.wind < max)[1];
   // Метеорологи называют ветер по стороне, откуда он дует; стрелка показывает, куда
   $('arrow').style.transform = `rotate(${w.windFrom + 180}deg)`;
   $('wind').textContent = `Ветер ${Math.round(w.wind)} м/с`;
-  const side = RUMB[Math.round(w.windFrom / 45) % 8];
-  const gusts = w.gusts >= w.wind + 2 ? `\nпорывы до ${Math.round(w.gusts)} м/с` : '';
-  $('windInfo').textContent = (w.wind < 0.3 ? force : `${force}, ${side}`) + gusts;
-  const row = document.querySelector('.bottom');
-  if (row.scrollWidth > row.clientWidth && w.wind >= 0.3) $('windInfo').textContent = side + gusts;   // широкий шрифт: оставить главное
 }
 
 // ---------- Влажность ----------
 function showHumidity(p) {
   $('humidity').textContent = `Влажность ${Math.round(p)} %`;
-  $('dampInfo').textContent = p < 30 ? 'Сухо' : p < 60 ? 'Комфортно' : p < 80 ? 'Влажно' : 'Очень влажно';
   $('level').setAttribute('transform', `translate(0 ${(46 - 43 * p / 100).toFixed(1)})`);   // капля занимает 3…46
 }
 
 // ---------- Показ ----------
 // Вытягивает цифры на всю высоту между датой и нижней строкой: шрифт на Echo и на ПК разный, поэтому по замеру
 const ruler = document.createElement('canvas').getContext('2d');
+function fitDate() {
+  const el = $('date');
+  el.style.setProperty('--fit', 1);
+  const widest = Math.max(...[...el.children].map((x) => x.offsetWidth));
+  if (widest > el.clientWidth) el.style.setProperty('--fit', (el.clientWidth / widest * 0.99).toFixed(3));
+}
 function fitClock() {
   const el = $('clock');
   const box = $('clockBox');
@@ -257,11 +228,11 @@ function showClock() {
   const d = wall(t);
   if ($('clock').dataset.at !== hm(t)) { $('clock').dataset.at = hm(t); $('clock').textContent = hm(t); fitClock(); }
   const day = `<span>${WEEK[d.getUTCDay()]}</span><span>${dayMonth(t)}</span>`;
-  if ($('date').innerHTML !== day && $('date').dataset.day !== day) { $('date').dataset.day = day; $('date').innerHTML = day; }
+  if ($('date').innerHTML !== day && $('date').dataset.day !== day) { $('date').dataset.day = day; $('date').innerHTML = day; fitDate(); }
   const h = d.getUTCHours();
   const { from, to } = NIGHT;
   document.body.classList.toggle('night', from > to ? h >= from || h < to : h >= from && h < to);
-  const stale = weatherAt && t - weatherAt > 45 * MIN ? 'Нет связи, погода от ' + hm(weatherAt) : '';
+  const stale = weatherAt ? (t - weatherAt > 45 * MIN ? 'Нет связи, погода от ' + hm(weatherAt) : '') : triedAt ? 'Погода не загрузилась, повторю через минуту' : '';
   $('stale').textContent = stale;
 }
 
@@ -272,34 +243,9 @@ function showWeather() {
   const m = d.getUTCHours() * 60 + d.getUTCMinutes();
   showIcon(w.code, m < w.sunrise || m > w.sunset);
   $('temp').textContent = deg(w.temp);
-  $('say').textContent = w.text;
-  $('feels').textContent = 'Ощущается как ' + deg(w.feels);
+  fitDate();
   showHumidity(w.humidity);
   showWind(w);
-}
-
-const isWet = (code) => code >= 51 && code < 100;
-function wetName(code) {
-  if (code >= 95) return 'Гроза';
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'Снег';
-  if (code >= 51 && code <= 57) return 'Морось';
-  return 'Дождь';
-}
-
-// Одна фраза о том, что важно знать перед выходом
-function precipitationText(now, hourly) {
-  const from = hourly.time.findIndex((t) => t.slice(0, 13) === now.time.slice(0, 13));
-  if (from < 0) return '';
-  const hours = hourly.time.slice(from, from + 12).map((t, i) => {
-    const code = hourly.weather_code[from + i];
-    return { hour: t.slice(11, 16), code, wet: isWet(code) && (hourly.precipitation[from + i] >= 0.1 || hourly.precipitation_probability[from + i] >= 50) };
-  });
-  if (isWet(now.weather_code)) {
-    const dry = hours.findIndex((h, i) => i > 0 && !h.wet);
-    return dry > 0 ? `${wetName(now.weather_code)} примерно до ${hours[dry].hour}` : `${wetName(now.weather_code)} ещё долго`;
-  }
-  const wet = hours.find((h, i) => i > 0 && h.wet);
-  return wet ? `${wetName(wet.code)} с ${wet.hour}` : 'Без осадков 12 часов';
 }
 
 async function loadWeather() {
@@ -308,7 +254,6 @@ async function loadWeather() {
     const q = new URLSearchParams({
       ...PLACE, forecast_days: 2, wind_speed_unit: 'ms',
       current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
-      hourly: 'precipitation_probability,precipitation,weather_code',
       daily: 'sunrise,sunset',
     });
     const r = await fetch('https://api.open-meteo.com/v1/forecast?' + q, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
@@ -319,15 +264,15 @@ async function loadWeather() {
     weather = {
       temp: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, humidity: c.relative_humidity_2m,
       wind: c.wind_speed_10m, windFrom: c.wind_direction_10m, gusts: c.wind_gusts_10m,
-      text: precipitationText(c, j.hourly), sunrise: minutes(j.daily.sunrise[0]), sunset: minutes(j.daily.sunset[0]),
+      sunrise: minutes(j.daily.sunrise[0]), sunset: minutes(j.daily.sunset[0]),
     };
     // Посмотреть другую погоду: ?show=clear, part, cloud, rain, snow, storm, fog, night
-    const demo = { clear: [0, 24, 25, 'Без осадков 12 часов'], part: [2, 18, 17, 'Без осадков 12 часов'], cloud: [3, 9, 7, 'Дождь с 18:00'], rain: [63, 6, 3, 'Дождь примерно до 13:00'],
-      snow: [73, -4, -9, 'Снег примерно до 17:00'], storm: [95, 21, 22, 'Гроза примерно до 16:00'], fog: [45, 2, 0, 'Без осадков 12 часов'], night: [0, 12, 11, 'Без осадков 12 часов'] }[query.get('show')];
-    if (demo) [weather.code, weather.temp, weather.feels, weather.text] = demo;
+    const demo = { clear: [0, 24, 25], part: [2, 18, 17], cloud: [3, 9, 7], rain: [63, 6, 3],
+      snow: [73, -4, -9], storm: [95, 21, 22], fog: [45, 2, 0], night: [0, 12, 11] }[query.get('show')];
+    if (demo) [weather.code, weather.temp, weather.feels] = demo;
     if (demo) { weather.sunrise = query.get('show') === 'night' ? 1440 : 0; weather.sunset = 1440; }
     weatherAt = Date.now();
-  } catch (e) { if (!weather) $('say').textContent = 'Погода не загрузилась, повторю через минуту'; }
+  } catch (e) { /* пометку о связи покажет showClock() */ }
 }
 
 // Раз в минуту: луна и значки; погода — раз в 15 минут, после сбоя повтор через минуту
@@ -400,7 +345,7 @@ document.addEventListener('visibilitychange', () => {
 
 // Размер меняется при входе в полный экран: следим за настоящей высотой панели (--p — её сотая часть) и местом для часов
 new ResizeObserver(() => document.documentElement.style.setProperty('--p', document.querySelector('main').clientHeight / 100 + 'px')).observe(document.querySelector('main'));
-new ResizeObserver(fitClock).observe($('clockBox'));
+new ResizeObserver(() => { fitClock(); fitDate(); }).observe($('clockBox'));
 showClock();
 showMoon();
 keepAwake();

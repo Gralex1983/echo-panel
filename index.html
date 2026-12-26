@@ -59,6 +59,22 @@
   @keyframes bolt { 0%, 55%, 63%, 71%, 100% { opacity: .15; } 58%, 60%, 66%, 68% { opacity: 1; } }
   @keyframes fogs { from { transform: translateX(-5px); } to { transform: translateX(5px); } }
   @keyframes twinkle { 50% { transform: scale(.72); opacity: .5; } }
+  /* Поздравление: заменяет обычную панель в день рождения */
+  #party { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 1; display: none; flex-direction: column; justify-content: space-between; align-items: center; padding: calc(2 * var(--p)) 2.6rem calc(3 * var(--p)); text-align: center; }
+  #fun { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: none; pointer-events: none; }
+  .party #party { display: flex; }
+  .party #fun { display: block; }
+  .party main, .party #source { visibility: hidden; }
+  .ptop { align-self: stretch; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: min(4.6rem, calc(12.5 * var(--p))); line-height: 1; }
+  #pwx { display: flex; align-items: center; }
+  #picon svg { display: block; width: min(6rem, calc(16 * var(--p))); height: min(6rem, calc(16 * var(--p))); margin-right: .8rem; overflow: visible; }
+  #phead { font-size: min(3.6rem, calc(9.6 * var(--p))); line-height: 1.1; font-weight: 600; }
+  #pname { font-weight: 700; line-height: 1.1; white-space: nowrap; color: var(--name); }
+  #cake svg { display: block; height: min(10rem, calc(25 * var(--p))); overflow: visible; }
+  .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flame .9s ease-in-out infinite alternate; }
+  @keyframes flame { from { transform: scale(1, 1) skewX(-5deg); } to { transform: scale(.82, 1.2) skewX(6deg); } }
+  #phint { position: fixed; left: 2.6rem; bottom: calc(3.6 * var(--p)); font-size: 1.15rem; color: var(--mark); }
+  .held #phint { display: none; }
   #start { font: inherit; font-size: 1.15rem; font-weight: 600; color: #000; background: var(--mark); border: 0; border-radius: .7rem; padding: 0 1.2rem; min-height: 3.2rem; }
   .held #start, body:not(.held) #damp { display: none; }   /* до касания на месте влажности кнопка */
   .held #source { display: none; }
@@ -92,6 +108,17 @@
 </main>
 <p id="stale"></p>
 <div id="source">Погода: Open-Meteo.com</div>
+<canvas id="fun"></canvas>
+<div id="party">
+  <div class="ptop"><span id="pclock"></span><span id="pwx"><span id="picon"></span><span id="ptemp"></span></span></div>
+  <div><p id="phead">С днём рождения,</p><p id="pname"></p></div>
+  <div id="cake"><svg viewBox="0 0 160 120" aria-hidden="true">
+    <g id="candles"></g>
+    <path d="M38 48h84a8 8 0 0 1 8 8v22H30V56a8 8 0 0 1 8-8z" fill="#ffe3ec"/><path d="M30 56a8 8 0 0 1 8-8h84a8 8 0 0 1 8 8v4q-6 9 -12.500 0q-6 11 -12.500 0q-6 8 -12.500 0q-6 11 -12.500 0q-6 8 -12.500 0q-6 11 -12.500 0q-6 8 -12.500 0q-6 11 -12.500 0z" fill="var(--name)"/>
+    <path d="M22 78h116a8 8 0 0 1 8 8v26H14V86a8 8 0 0 1 8-8z" fill="#c98a5b"/><path d="M14 90h132v7H14z" fill="#ffe3ec"/><path d="M4 112h152" stroke="#e8eef3" stroke-width="5" stroke-linecap="round"/>
+  </svg></div>
+  <span id="phint">Коснитесь экрана</span>
+</div>
 <div id="dim"></div>
 
 <script>
@@ -200,6 +227,105 @@ function showHumidity(p) {
   $('level').setAttribute('transform', `translate(0 ${(46 - 43 * p / 100).toFixed(1)})`);   // капля занимает 3…46
 }
 
+// ---------- Дни рождения ----------
+// Ключ — месяц-день. Экран включается сам на весь день по местному времени. Посмотреть заранее: ?day=01-07
+const PARTIES = {
+  '01-07': { name: 'Ольга', style: 'petals', color: '#ff8fb8', set: ['#ff8fb8', '#ffb6cf', '#ff6f9f', '#ffd9e6'] },
+  '04-14': { name: 'Александр', style: 'balloons', color: '#6fc3ff', set: ['#4aa8ff', '#ffd34f', '#7fe0c3', '#ff8a5c', '#b79bff'] },
+  '09-06': { name: 'Владимир', style: 'fireworks', color: '#ffd34f', set: ['#ffd34f', '#ff7a5c', '#6fc3ff', '#8be38b', '#ff8fd0'] },
+};
+const dayKey = (ms) => { const d = wall(ms); return two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate()); };
+let party = null;
+let partyOffUntil = 0;   // касание на минуту показывает обычную панель
+let bits = [];
+const fun = $('fun');
+const pen = fun.getContext('2d');
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+function showParty() {
+  const next = nowMs() < partyOffUntil ? null : PARTIES[query.get('day') || dayKey(nowMs())] || null;
+  if (next !== party) {
+    party = next;
+    document.body.classList.toggle('party', Boolean(party));
+    if (party) {
+      $('party').style.setProperty('--name', party.color);
+      $('pname').textContent = party.name + '!';
+      $('candles').innerHTML = [50, 65, 80, 95, 110].map((x, i) => `<path d="M${x} 48V26" stroke="${party.set[i % party.set.length]}" stroke-width="5"/><path class="flame" style="animation-delay:-${i * 0.37}s" d="M${x} 8q7 9 0 15q-7 -6 0 -15z" fill="#ffc93d"/>`).join('');
+      sizeParty();
+      requestAnimationFrame(playParty);
+    }
+  }
+  if (!party) return;
+  $('pclock').textContent = hm(nowMs());
+  $('ptemp').textContent = $('temp').textContent;
+  if ($('picon').dataset.at !== iconNow) { $('picon').dataset.at = iconNow; $('picon').innerHTML = $('icon').innerHTML; }
+}
+
+function sizeParty() {
+  if (!party) return;
+  fun.width = innerWidth; fun.height = innerHeight;
+  const el = $('pname');
+  el.style.fontSize = '100px';
+  const box = $('party').getBoundingClientRect();
+  const wide = document.createRange(); wide.selectNodeContents(el);
+  el.style.fontSize = Math.min(box.height * 0.31, 100 * box.width * 0.88 / wide.getBoundingClientRect().width) + 'px';
+  bits = Array.from({ length: { petals: 34, balloons: 13, fireworks: 0 }[party.style] }, () => newBit(true));
+}
+
+function newBit(anywhere) {
+  const W = fun.width; const H = fun.height;
+  const b = { x: rnd(0, W), z: Math.random(), ph: rnd(0, 6.28), color: pick(party.set) };
+  if (party.style === 'petals') { b.y = anywhere ? rnd(-20, H) : -20; b.r = 6 + b.z * 8; b.v = 24 + b.z * 34; }
+  else { b.r = 20 + b.z * 20; b.y = anywhere ? rnd(0, H + 100) : H + 60; b.v = 22 + b.z * 26; b.x = rnd(0, 1) < 0.5 ? rnd(0, W * 0.22) : rnd(W * 0.78, W); }
+  return b;
+}
+
+let funLast = 0;
+let nextBurst = 0;
+function playParty(now) {
+  if (!party) { pen.clearRect(0, 0, fun.width, fun.height); return; }
+  requestAnimationFrame(playParty);
+  if (now - funLast < 30) return;           // до 30 кадров в секунду
+  const dt = Math.min(0.1, (now - funLast) / 1000);
+  funLast = now;
+  const W = fun.width; const H = fun.height;
+  pen.clearRect(0, 0, W, H);
+  if (party.style === 'fireworks') {
+    if (now > nextBurst) {
+      nextBurst = now + rnd(500, 1100);
+      const x = rnd(0.06, 0.94) * W; const y = rnd(0.1, 0.6) * H; const color = pick(party.set); const n = 30; const v = rnd(120, 230);
+      for (let i = 0; i < n; i++) { const a = i / n * 6.283; const k = v * rnd(0.75, 1); bits.push({ x, y, vx: Math.cos(a) * k, vy: Math.sin(a) * k, t: 0, life: rnd(1.3, 2), color }); }
+    }
+    bits = bits.filter((b) => (b.t += dt) < b.life);
+    for (const b of bits) {
+      b.vx *= 1 - 0.9 * dt; b.vy = b.vy * (1 - 0.9 * dt) + 45 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      pen.globalAlpha = Math.min(1, 2.2 * (1 - b.t / b.life)); pen.strokeStyle = b.color; pen.lineWidth = 5; pen.lineCap = 'round';
+      pen.beginPath(); pen.moveTo(b.x, b.y); pen.lineTo(b.x - b.vx * 0.16, b.y - b.vy * 0.16); pen.stroke();
+    }
+  } else for (let i = 0; i < bits.length; i++) {
+    const b = bits[i];
+    const sway = Math.sin(now / 1100 + b.ph);
+    b.x += sway * 14 * dt;
+    if (party.style === 'petals') {
+      b.y += b.v * dt;
+      pen.save(); pen.translate(b.x, b.y); pen.rotate(b.ph + now / 1700 + sway * 0.6); pen.scale(1, 0.55 + 0.3 * sway);
+      pen.globalAlpha = 0.35 + 0.45 * b.z; pen.fillStyle = b.color;
+      pen.beginPath(); pen.moveTo(0, -b.r); pen.bezierCurveTo(b.r * 1.2, -b.r * 0.7, b.r * 0.8, b.r, 0, b.r); pen.bezierCurveTo(-b.r * 0.8, b.r, -b.r * 1.2, -b.r * 0.7, 0, -b.r); pen.fill(); pen.restore();
+      if (b.y > H + 25) bits[i] = newBit(false);
+    } else {
+      b.y -= b.v * dt;
+      pen.globalAlpha = 0.9; pen.strokeStyle = '#8a8a8a'; pen.lineWidth = 1.5;
+      pen.beginPath(); pen.moveTo(b.x, b.y + b.r * 1.25); pen.quadraticCurveTo(b.x + sway * 9, b.y + b.r * 2, b.x, b.y + b.r * 2.9); pen.stroke();
+      pen.fillStyle = b.color; pen.beginPath(); pen.ellipse(b.x, b.y, b.r, b.r * 1.2, 0, 0, 6.284); pen.fill();
+      pen.beginPath(); pen.moveTo(b.x, b.y + b.r * 1.15); pen.lineTo(b.x - 5, b.y + b.r * 1.4); pen.lineTo(b.x + 5, b.y + b.r * 1.4); pen.fill();
+      pen.globalAlpha = 0.4; pen.fillStyle = '#fff'; pen.beginPath(); pen.ellipse(b.x - b.r * 0.35, b.y - b.r * 0.5, b.r * 0.16, b.r * 0.32, 0.5, 0, 6.284); pen.fill();
+      if (b.y < -b.r * 3) bits[i] = newBit(false);
+    }
+  }
+  pen.globalAlpha = 1;
+}
+
 // ---------- Показ ----------
 // Вытягивает цифры на всю высоту между датой и нижней строкой: шрифт на Echo и на ПК разный, поэтому по замеру
 const ruler = document.createElement('canvas').getContext('2d');
@@ -234,6 +360,7 @@ function showClock() {
   document.body.classList.toggle('night', from > to ? h >= from || h < to : h >= from && h < to);
   const stale = weatherAt ? (t - weatherAt > 45 * MIN ? 'Нет связи, погода от ' + hm(weatherAt) : '') : triedAt ? 'Погода не загрузилась, повторю через минуту' : '';
   $('stale').textContent = stale;
+  showParty();
 }
 
 function showWeather() {
@@ -330,7 +457,12 @@ async function startHold() {
   } finally { starting = false; }
 }
 function goFullscreen() { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); }
-document.addEventListener('click', () => { if (!isHeld()) startHold(); goFullscreen(); });
+document.addEventListener('click', () => {
+  if (!isHeld()) startHold();
+  else if (party) partyOffUntil = nowMs() + MIN;
+  else partyOffUntil = 0;
+  goFullscreen(); showParty();
+});
 video.addEventListener('pause', () => { if (isHeld()) setHeld(false); });
 
 // Штатное удержание браузера (только https). Помогает ли оно на Echo Show само по себе, не проверено, поэтому видео остаётся
@@ -345,7 +477,7 @@ document.addEventListener('visibilitychange', () => {
 
 // Размер меняется при входе в полный экран: следим за настоящей высотой панели (--p — её сотая часть) и местом для часов
 new ResizeObserver(() => document.documentElement.style.setProperty('--p', document.querySelector('main').clientHeight / 100 + 'px')).observe(document.querySelector('main'));
-new ResizeObserver(() => { fitClock(); fitDate(); }).observe($('clockBox'));
+new ResizeObserver(() => { fitClock(); fitDate(); sizeParty(); }).observe($('clockBox'));
 showClock();
 showMoon();
 keepAwake();

@@ -21,14 +21,15 @@
   .night #dim { opacity: .55; }
   main { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 1; display: grid; align-items: center; padding: calc(1.5 * var(--p)) 2.6rem calc(3.6 * var(--p));
     grid-template: "date wx" auto "words wx" auto "clock clock" minmax(0, 1fr) "bottom bottom" auto / minmax(0, 1fr) auto; }
-  #clockBox { grid-area: clock; position: relative; align-self: stretch; margin: calc(1.6 * var(--p)) 0 calc(2.6 * var(--p)); }
+  #clockBox { grid-area: clock; position: relative; align-self: center; height: min(100%, calc(42 * var(--p))); margin: calc(1.6 * var(--p)) 0 calc(2.6 * var(--p)); }
   /* Высоту и ширину цифр под рамку подгоняет fitClock() */
   #clock { position: absolute; left: 0; top: 0; transform-origin: 0 0; font-size: 38vw; line-height: 1; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  #date { grid-area: date; align-self: end; font-size: 2.7rem; font-weight: 600; line-height: 1.12; white-space: nowrap; }
-  #date span:first-child { display: inline-block; }
+  #date { grid-area: date; align-self: end; font-size: min(2.3rem, calc(6.2 * var(--p))); font-weight: 600; line-height: 1.15; white-space: nowrap; }
+  #date span { display: block; }
+  #date span:first-child { font-size: min(4.2rem, calc(11.2 * var(--p))); line-height: 1.05; font-weight: 700; }
   #date span:first-child::first-letter { text-transform: uppercase; }
   #wx { grid-area: wx; display: flex; align-items: center; justify-content: flex-end; }
-  #icon svg { display: block; width: min(9rem, calc(21 * var(--p))); height: min(9rem, calc(21 * var(--p))); overflow: visible; }
+  #icon svg { display: block; width: min(12.6rem, calc(33 * var(--p))); height: min(12.6rem, calc(33 * var(--p))); overflow: visible; }
   #temp { font-size: 5.6rem; line-height: 1; font-weight: 600; white-space: nowrap; margin-left: .12em; }
   #words { grid-area: words; align-self: start; margin-top: .4rem; display: flex; align-items: baseline; white-space: nowrap; }
   #say { font-size: 1.6rem; line-height: 1.2; font-weight: 600; }
@@ -246,16 +247,16 @@ function fitClock() {
   const m = ruler.measureText('0123456789');
   const top = (size - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent;
   const ink = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-  const x = Math.min(1.1, box.clientWidth / el.offsetWidth);
-  const y = Math.min(x * 1.6, box.clientHeight / ink);
+  const x = Math.min(1.1, box.clientWidth / el.offsetWidth, box.clientHeight / ink);
+  const y = Math.min(x, box.clientHeight / ink);
   el.style.transform = `translate(${(box.clientWidth - el.offsetWidth * x) / 2}px, ${(box.clientHeight - ink * y) / 2 - top * y}px) scale(${x}, ${y})`;
 }
 
 function showClock() {
   const t = nowMs();
   const d = wall(t);
-  if ($('clock').textContent !== hm(t)) { $('clock').textContent = hm(t); fitClock(); }
-  const day = `<span>${WEEK[d.getUTCDay()]}<i style="font-style:normal">,&nbsp;</i></span><span>${dayMonth(t)}</span>`;
+  if ($('clock').dataset.at !== hm(t)) { $('clock').dataset.at = hm(t); $('clock').textContent = hm(t); fitClock(); }
+  const day = `<span>${WEEK[d.getUTCDay()]}</span><span>${dayMonth(t)}</span>`;
   if ($('date').innerHTML !== day && $('date').dataset.day !== day) { $('date').dataset.day = day; $('date').innerHTML = day; }
   const h = d.getUTCHours();
   const { from, to } = NIGHT;
